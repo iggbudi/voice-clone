@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MiMo Voice Clone</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        header {
+            text-align: center;
+            padding: 40px 0 20px;
+        }
+        h1 {
+            font-size: 2em;
+            background: linear-gradient(90deg, #ff6b6b, #feca57);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .subtitle {
+            color: #888;
+            margin-top: 8px;
+        }
+        .card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 16px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        label {
+            display: block;
+            font-size: 14px;
+            color: #aaa;
+            margin-bottom: 8px;
+        }
+        textarea, input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(0,0,0,0.3);
+            color: #fff;
+            font-size: 16px;
+            resize: vertical;
+        }
+        textarea { min-height: 100px; }
+        textarea:focus, input:focus {
+            outline: none;
+            border-color: #ff6b6b;
+        }
+        .upload-area {
+            border: 2px dashed rgba(255,255,255,0.2);
+            border-radius: 12px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .upload-area:hover {
+            border-color: #ff6b6b;
+            background: rgba(255,107,107,0.1);
+        }
+        .upload-area.dragover {
+            border-color: #feca57;
+            background: rgba(254,202,87,0.1);
+        }
+        .upload-icon { font-size: 40px; margin-bottom: 10px; }
+        .upload-text { color: #888; }
+        .upload-filename {
+            color: #feca57;
+            margin-top: 10px;
+            font-weight: 500;
+        }
+        input[type="file"] { display: none; }
+        .btn {
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .btn-primary {
+            background: linear-gradient(90deg, #ff6b6b, #ee5a24);
+            color: #fff;
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(255,107,107,0.3); }
+        .btn-primary:disabled {
+            background: #444;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        .loading.active { display: block; }
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(255,255,255,0.1);
+            border-top-color: #ff6b6b;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .result {
+            display: none;
+            margin-top: 16px;
+        }
+        .result.active { display: block; }
+        .audio-player {
+            width: 100%;
+            margin: 10px 0;
+        }
+        .error {
+            color: #ff6b6b;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+        .btn-download {
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            margin-top: 10px;
+        }
+        .btn-download:hover { background: rgba(255,255,255,0.2); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎤 MiMo Voice Clone</h1>
+            <p class="subtitle">Clone suara dan generate speech dengan AI</p>
+        </header>
+
+        <form id="cloneForm">
+            <div class="card">
+                <label>Audio Sample (mp3/wav/aac/m4a/ogg/flac, maks 10MB)</label>
+                <div class="upload-area" id="dropZone">
+                    <div class="upload-icon">📁</div>
+                    <div class="upload-text">Klik atau drag & drop file audio</div>
+                    <div class="upload-filename" id="fileName"></div>
+                </div>
+                <input type="file" id="voiceInput" accept=".mp3,.wav,.m4a,.aac,.ogg,.flac">
+            </div>
+
+            <div class="card">
+                <label>Teks yang akan diucapkan</label>
+                <textarea id="textInput" placeholder="Contoh: Selamat pagi, hari ini cuacanya sangat cerah."></textarea>
+            </div>
+
+            <div class="card">
+                <label>Gaya Bicara (opsional)</label>
+                <input type="text" id="styleInput" placeholder="Contoh: Suara ceria, bersemangat, sedikit cepat">
+            </div>
+
+            <button type="submit" class="btn btn-primary" id="submitBtn">
+                🔊 Generate Speech
+            </button>
+        </form>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Sedang memproses...</p>
+        </div>
+
+        <div class="result" id="result">
+            <div class="card">
+                <label>Hasil</label>
+                <audio id="audioPlayer" class="audio-player" controls></audio>
+                <button class="btn btn-download" id="downloadBtn">💾 Download Audio</button>
+            </div>
+        </div>
+
+        <div class="error" id="error"></div>
+    </div>
+
+    <script>
+        const dropZone = document.getElementById('dropZone');
+        const voiceInput = document.getElementById('voiceInput');
+        const fileName = document.getElementById('fileName');
+        const form = document.getElementById('cloneForm');
+        const loading = document.getElementById('loading');
+        const result = document.getElementById('result');
+        const audioPlayer = document.getElementById('audioPlayer');
+        const error = document.getElementById('error');
+        const submitBtn = document.getElementById('submitBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+
+        dropZone.addEventListener('click', () => voiceInput.click());
+        dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+        dropZone.addEventListener('drop', e => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            if (e.dataTransfer.files.length) {
+                voiceInput.files = e.dataTransfer.files;
+                fileName.textContent = e.dataTransfer.files[0].name;
+            }
+        });
+        voiceInput.addEventListener('change', () => {
+            if (voiceInput.files.length) fileName.textContent = voiceInput.files[0].name;
+        });
+
+        form.addEventListener('submit', async e => {
+            e.preventDefault();
+            error.textContent = '';
+
+            if (!voiceInput.files.length) {
+                error.textContent = 'Upload audio sample terlebih dahulu';
+                return;
+            }
+            if (!document.getElementById('textInput').value.trim()) {
+                error.textContent = 'Masukkan teks yang akan diucapkan';
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('voice', voiceInput.files[0]);
+            formData.append('text', document.getElementById('textInput').value);
+            formData.append('style', document.getElementById('styleInput').value);
+
+            loading.classList.add('active');
+            result.classList.remove('active');
+            submitBtn.disabled = true;
+
+            try {
+                const res = await fetch('/api/clone', { method: 'POST', body: formData });
+                if (!res.ok) {
+                    const data = await res.json();
+                    throw new Error(data.error || 'Gagal generate audio');
+                }
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                audioPlayer.src = url;
+                downloadBtn.onclick = () => {
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'mimo_clone.wav';
+                    a.click();
+                };
+                result.classList.add('active');
+            } catch (err) {
+                error.textContent = err.message;
+            } finally {
+                loading.classList.remove('active');
+                submitBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
